@@ -15,9 +15,16 @@ window.enterEditor = function() {
     if (typeof trace === 'function') trace("Entered Editor Mode", "success");
 };
 
-// ADD THIS NEW FUNCTION:
 window.goHome = function() {
     window.isEditorOpen = false; // Mark editor as closed
+    window.currentProjectName = null; // Clear project name for next time
+    
+    // --- CLEANUP SCULPT MODE ---
+    window.isSculpting = false;
+    const sculptUI = document.getElementById('sculptUI');
+    if (sculptUI) sculptUI.style.display = 'none';
+    // ---------------------------
+
     const homeScreen = document.getElementById('home-screen');
     if (homeScreen) homeScreen.classList.remove('hidden');
     
@@ -38,6 +45,14 @@ const HOME_ACTIONS = {
             sceneObjects.length = 0;
             if (typeof setSelection === 'function') setSelection([], null);
         }
+        window.currentProjectName = null; // Clear name so it auto-generates a new one
+        
+        // --- CLEANUP SCULPT MODE ---
+        window.isSculpting = false;
+        const sculptUI = document.getElementById('sculptUI');
+        if (sculptUI) sculptUI.style.display = 'none';
+        // ---------------------------
+
         window.enterEditor();
     },
     
@@ -60,31 +75,38 @@ const HOME_ACTIONS = {
                         const item = document.createElement('div');
                         item.className = 'project-item';
                         
+                        // --- YOUR THUMBNAIL LOGIC ---
                         let thumbHtml = '<div style="width:60px;height:60px;background:#444;border-radius:4px;margin-right:15px;display:flex;align-items:center;justify-content:center;font-size:24px;">📁</div>';
                         if (p.thumbPath) {
-                            thumbHtml = `<img src="file://${p.thumbPath}" style="width:60px;height:60px;object-fit:cover;border-radius:4px;margin-right:15px;background:#111;">`;
+                            // Encode path to handle spaces, and fallback to a folder icon if the file:// fails to load
+                            const safePath = encodeURI(p.thumbPath);
+                            thumbHtml = `<img src="file://${safePath}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" style="width:60px;height:60px;object-fit:cover;border-radius:4px;margin-right:15px;background:#111;display:block;"><div style="display:none;width:60px;height:60px;background:#444;border-radius:4px;margin-right:15px;align-items:center;justify-content:center;font-size:24px;">📁</div>`;
                         }
                         
-                        const projectName = p.filename.replace('.json', '');
+                        const projectName = p.filename.replace('.json', '').replace('.kinju', '');
                         item.innerHTML = `${thumbHtml}<span>${projectName}</span>`;
                         
                         item.onclick = () => {
-    if (typeof Android === 'undefined' || !Android.readProject) return alert("Requires APK.");
-    
-    const projectJson = Android.readProject(p.filename);
-    if (!projectJson) return alert("Failed to read project file.");
-    
-    try {
-        const data = JSON.parse(projectJson);
-        if (typeof loadProjectData === 'function') {
-            loadProjectData(data);
-            modal.style.display = 'none';
-            window.enterEditor();
-        }
-    } catch (err) {
-        alert("Error parsing project: " + err.message);
-    }
-};
+                            if (typeof Android === 'undefined' || !Android.readProject) return alert("Requires APK.");
+                            
+                            const projectJson = Android.readProject(p.filename);
+                            if (!projectJson) return alert("Failed to read project file.");
+                            
+                            try {
+                                const data = JSON.parse(projectJson);
+                                if (typeof loadProjectData === 'function') {
+                                    loadProjectData(data);
+                                    
+                                    // Set current name so we don't auto-rename it when saving later
+                                    window.currentProjectName = projectName;
+                                    
+                                    modal.style.display = 'none';
+                                    window.enterEditor();
+                                }
+                            } catch (err) {
+                                alert("Error parsing project: " + err.message);
+                            }
+                        };
                         listDiv.appendChild(item);
                     });
                 }

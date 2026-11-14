@@ -17,20 +17,20 @@ function v3norm(a) { const l = v3len(a); return [a[0]/l, a[1]/l, a[2]/l]; }
 window.cameraTarget = window.cameraTarget || [0, 1, 0];
 function buildCameraMatrix() { const radius = window.cameraRadius || 4.0, T = window.cameraTarget; const sa = Math.sin(window.cameraAngleY), ca = Math.cos(window.cameraAngleY), se = Math.sin(window.cameraAngleX), ce = Math.cos(window.cameraAngleX); const zAxis = [sa * ce, se, ca * ce], xAxis = [ca, 0, -sa], yAxis = [-sa * se, ce, -ca * se]; const camX = T[0] + radius * zAxis[0], camY = T[1] + radius * zAxis[1], camZ = T[2] + radius * zAxis[2]; return new Float32Array([ xAxis[0], yAxis[0], zAxis[0], 0, xAxis[1], yAxis[1], zAxis[1], 0, xAxis[2], yAxis[2], zAxis[2], 0, -(xAxis[0]*camX + xAxis[1]*camY + xAxis[2]*camZ), -(yAxis[0]*camX + yAxis[1]*camY + yAxis[2]*camZ), -(zAxis[0]*camX + zAxis[1]*camY + zAxis[2]*camZ), 1 ]); }
 function panCamera(dx, dy) { const sa = Math.sin(window.cameraAngleY), ca = Math.cos(window.cameraAngleY), se = Math.sin(window.cameraAngleX), ce = Math.cos(window.cameraAngleX); const x = [ca, 0, -sa], y = [-sa * se, ce, -ca * se]; const perPx = 2 * (window.cameraRadius || 4.0) * Math.tan((window.fovValue || 60) * Math.PI / 360) / (canvas.clientHeight || 740); const T = window.cameraTarget; for (let i = 0; i < 3; i++) T[i] += (-dx * x[i] + dy * y[i]) * perPx; }
-function buildProjectionMatrix() { const fov = (window.fovValue || 60) * Math.PI / 180; const f = 1.0 / Math.tan(fov / 2); const radius = window.cameraRadius || 4.0; const near = Math.min(50, Math.max(0.0005, radius * 0.02)), far = Math.max(2000, radius * 2000); return new Float32Array([f/(gl.canvas.width/gl.canvas.height), 0, 0, 0, 0, f, 0, 0, 0, 0, (far+near)/(near-far), -1, 0, 0, (2*far*near)/(near-far), 0]); }
+function buildProjectionMatrix() { const fov = (window.fovValue || 60) * Math.PI / 180; const f = 1.0 / Math.tan(fov / 2); const radius = window.cameraRadius || 4.0; const near = Math.min(50, Math.max(0.0001, radius * 0.02)), far = Math.max(2000, radius * 2000); return new Float32Array([f/(gl.canvas.width/gl.canvas.height), 0, 0, 0, 0, f, 0, 0, 0, 0, (far+near)/(near-far), -1, 0, 0, (2*far*near)/(near-far), 0]); }
 function getCameraPos() { const radius = window.cameraRadius || 4.0, T = window.cameraTarget; const sa = Math.sin(window.cameraAngleY), ca = Math.cos(window.cameraAngleY), se = Math.sin(window.cameraAngleX), ce = Math.cos(window.cameraAngleX); return [T[0] + radius * sa * ce, T[1] + radius * se, T[2] + radius * ca * ce]; }
 function screenRay(clientX, clientY) { const rect = canvas.getBoundingClientRect(); const x = ((clientX - rect.left) / rect.width) * 2 - 1; const y = -((clientY - rect.top) / rect.height) * 2 + 1; const tanHalf = Math.tan((window.fovValue || 60) * Math.PI / 360); const aspect = canvas.width / canvas.height; const vx = x * tanHalf * aspect, vy = y * tanHalf, vz = -1; const m = buildCameraMatrix(); const d = [ m[0]*vx + m[1]*vy + m[2]*vz, m[4]*vx + m[5]*vy + m[6]*vz, m[8]*vx + m[9]*vy + m[10]*vz ]; const l = v3len(d); return { o: getCameraPos(), d: [d[0]/l, d[1]/l, d[2]/l] }; }
 function worldToScreen(p) { const vp = multiply(buildProjectionMatrix(), buildCameraMatrix()); const cx = vp[0]*p[0] + vp[4]*p[1] + vp[8]*p[2] + vp[12], cy = vp[1]*p[0] + vp[5]*p[1] + vp[9]*p[2] + vp[13], cw = vp[3]*p[0] + vp[7]*p[1] + vp[11]*p[2] + vp[15]; if (cw <= 0.0001) return null; const rect = canvas.getBoundingClientRect(); return [ rect.left + (cx / cw * 0.5 + 0.5) * rect.width, rect.top + (1 - (cy / cw * 0.5 + 0.5)) * rect.height ]; }
 function normalMatrix3(m) { const a00 = m[0], a01 = m[4], a02 = m[8], a10 = m[1], a11 = m[5], a12 = m[9], a20 = m[2], a21 = m[6], a22 = m[10]; const c00 = a11*a22 - a12*a21, c01 = a12*a20 - a10*a22, c02 = a10*a21 - a11*a20; const c10 = a02*a21 - a01*a22, c11 = a00*a22 - a02*a20, c12 = a01*a20 - a00*a21; const c20 = a01*a12 - a02*a11, c21 = a02*a10 - a00*a12, c22 = a00*a11 - a01*a10; const det = a00*c00 + a01*c01 + a02*c02; const id = Math.abs(det) > 1e-12 ? 1 / det : 0; return new Float32Array([c00*id, c10*id, c20*id, c01*id, c11*id, c21*id, c02*id, c12*id, c22*id]); }
 
-const MATERIAL_BASE = { opacity: 1.0, gloss: 0.5, shine: 0.5, metal: 0.0, reflect: 0.0, detail: 0.5, scale: 12, glow: 0.0, steps: 4, soft: 0.5, lightPower: 1.5 };
+const MATERIAL_BASE = { opacity: 1.0, gloss: 0.5, shine: 0.5, metal: 0.0, reflect: 0.0, detail: 0.5, scale: 12, glow: 0.0, steps: 4, soft: 0.5, lightPower: 1.5, roundness: 0.0, isSculpt: false };
 const MATERIAL_PARAM_DEFS = { opacity: { label: 'Opacity', min: 0, max: 1, step: 0.05 }, gloss: { label: 'Glossiness', min: 0, max: 1, step: 0.05 }, shine: { label: 'Shine', min: 0, max: 2, step: 0.05 }, metal: { label: 'Metalness', min: 0, max: 1, step: 0.05 }, reflect: { label: 'Reflection', min: 0, max: 1, step: 0.05 }, detail: { label: 'Detail', min: 0, max: 1, step: 0.05 }, scale: { label: 'Detail size', min: 2, max: 60, step: 1 }, glow: { label: 'Glow', min: 0, max: 3, step: 0.05 }, steps: { label: 'Toon bands', min: 2, max: 8, step: 1 }, soft: { label: 'Softness', min: 0, max: 1, step: 0.05 }, lightPower: { label: 'Light power', min: 0, max: 6, step: 0.1 } };
 const MATERIAL_TYPES = { matte: { label: 'Matte', index: 0, params: ['opacity'], values: { gloss: 0.1, shine: 0.0 } }, glossy: { label: 'Glossy', index: 1, params: ['opacity', 'gloss', 'shine', 'reflect'], values: { gloss: 0.75, shine: 0.9, reflect: 0.25 } }, soft: { label: 'Soft', index: 2, params: ['opacity', 'soft'], values: { soft: 0.6, shine: 0.0 } }, toon: { label: 'Toon', index: 3, params: ['opacity', 'steps', 'gloss'], values: { steps: 3, gloss: 0.5, shine: 0.8 } }, metal: { label: 'Metal', index: 4, params: ['opacity', 'gloss', 'metal', 'reflect'], values: { metal: 0.9, gloss: 0.6, shine: 1.0, reflect: 0.6 } }, reflective: { label: 'Mirror', index: 5, params: ['opacity', 'gloss', 'reflect', 'metal'], values: { metal: 1.0, gloss: 0.95, shine: 1.0, reflect: 1.0 } }, glass: { label: 'Glass', index: 6, params: ['opacity', 'gloss', 'reflect'], values: { gloss: 0.9, shine: 1.0, reflect: 0.6 } }, sand: { label: 'Sand', index: 7, params: ['opacity', 'detail', 'scale'], values: { detail: 0.7, scale: 14, shine: 0.0, gloss: 0.1 } }, mold: { label: 'Mold', index: 8, params: ['opacity', 'detail', 'scale'], values: { detail: 0.7, scale: 6, shine: 0.15, gloss: 0.3 } }, rubber: { label: 'Rubber', index: 9, params: ['opacity', 'gloss'], values: { gloss: 0.2, shine: 0.2 } }, stone: { label: 'Stone', index: 10, params: ['opacity', 'detail', 'scale', 'gloss'], values: { detail: 0.6, scale: 8, shine: 0.1, gloss: 0.3 } }, glow: { label: 'Glow', index: 11, params: ['opacity', 'glow', 'lightPower'], values: { glow: 1.2, shine: 0.0 } }, flat: { label: 'Flat', index: 12, params: ['opacity', 'glow'], values: { glow: 0.0 } } };
-function applyMaterialType(m, type) { const t = MATERIAL_TYPES[type]; if (!t) return m; const prev = m.type, keepColor = m.color, keepOpacity = m.opacity, keepPixel = m.pixelClean, keepRadius = m.glowRadius; Object.assign(m, MATERIAL_BASE, t.values); m.type = type; m.color = keepColor; m.opacity = keepOpacity; m.pixelClean = !!keepPixel; if (keepRadius !== undefined) m.glowRadius = keepRadius; if (type === 'glass' && keepOpacity >= 1) m.opacity = 0.35; else if (prev === 'glass' && type !== 'glass' && Math.abs(keepOpacity - 0.35) < 1e-6) m.opacity = 1; return m; }
+function applyMaterialType(m, type) { const t = MATERIAL_TYPES[type]; if (!t) return m; const prev = m.type, keepColor = m.color, keepOpacity = m.opacity, keepPixel = m.pixelClean, keepRadius = m.glowRadius, keepRound = m.roundness, keepSculpt = m.isSculpt; Object.assign(m, MATERIAL_BASE, t.values); m.type = type; m.color = keepColor; m.opacity = keepOpacity; m.pixelClean = !!keepPixel; if (keepRadius !== undefined) m.glowRadius = keepRadius; if (keepRound !== undefined) m.roundness = keepRound; if (keepSculpt !== undefined) m.isSculpt = keepSculpt; if (type === 'glass' && keepOpacity >= 1) m.opacity = 0.35; else if (prev === 'glass' && type !== 'glass' && Math.abs(keepOpacity - 0.35) < 1e-6) m.opacity = 1; return m; }
 function makeMaterial(type, color) { const m = { type: 'matte', color: (color || [1, 1, 1]).slice(0, 3), opacity: 1 }; return applyMaterialType(m, type || 'matte'); }
 function ensureMaterial(entity) { if (!entity.material) entity.material = makeMaterial('matte', entity.isTextured ? [1, 1, 1] : (entity.color || [1.0, 0.5, 0.2])); return entity.material; }
 function isTransparentMaterial(m) { return m.opacity < 0.999 || m.type === 'glass' || m.blend === true; }
-function applyMaterial(pInfo, entity) { const m = ensureMaterial(entity), u = pInfo.lit; if(!u) return; if (u.matType) gl.uniform1i(u.matType, MATERIAL_TYPES[m.type].index); if (u.tint) gl.uniform3fv(u.tint, m.color); if (u.opacity) gl.uniform1f(u.opacity, m.opacity); if (u.gloss) gl.uniform1f(u.gloss, m.gloss); if (u.shine) gl.uniform1f(u.shine, m.shine); if (u.metal) gl.uniform1f(u.metal, m.metal); if (u.reflect) gl.uniform1f(u.reflect, m.reflect); if (u.detail) gl.uniform1f(u.detail, m.detail); if (u.scale) gl.uniform1f(u.scale, m.scale); if (u.glow) gl.uniform1f(u.glow, m.glow); if (u.steps) gl.uniform1f(u.steps, m.steps); if (u.soft) gl.uniform1f(u.soft, m.soft); if (u.emitMode) gl.uniform1i(u.emitMode, window.currentEmitMode || 0); if (u.pixelClean) gl.uniform1f(u.pixelClean, m.pixelClean ? 1 : 0); }
+function applyMaterial(pInfo, entity) { const m = ensureMaterial(entity), u = pInfo.lit; if(!u) return; if (u.matType) gl.uniform1i(u.matType, MATERIAL_TYPES[m.type].index); if (u.tint) gl.uniform3fv(u.tint, m.color); if (u.opacity) gl.uniform1f(u.opacity, m.opacity); if (u.gloss) gl.uniform1f(u.gloss, m.gloss); if (u.shine) gl.uniform1f(u.shine, m.shine); if (u.metal) gl.uniform1f(u.metal, m.metal); if (u.reflect) gl.uniform1f(u.reflect, m.reflect); if (u.detail) gl.uniform1f(u.detail, m.detail); if (u.scale) gl.uniform1f(u.scale, m.scale); if (u.glow) gl.uniform1f(u.glow, m.glow); if (u.steps) gl.uniform1f(u.steps, m.steps); if (u.soft) gl.uniform1f(u.soft, m.soft); if (u.emitMode) gl.uniform1i(u.emitMode, window.currentEmitMode || 0); if (u.pixelClean) gl.uniform1f(u.pixelClean, m.pixelClean ? 1 : 0); if (u.roundness) gl.uniform1f(u.roundness, m.roundness || 0.0); }
 
 window.selectedEntities = []; window.multiSelectMode = false;
 function getSelection() { if (window.selectedEntities && window.selectedEntities.length) return window.selectedEntities; return window.selectedEntity ? [window.selectedEntity] : []; }
@@ -87,7 +87,7 @@ function pickHit(entity, ray) {
     const c = entityCenter(entity); const dx = c[0] - ray.o[0], dy = c[1] - ray.o[1], dz = c[2] - ray.o[2];
     const t = dx*ray.d[0] + dy*ray.d[1] + dz*ray.d[2]; if (t <= 0) return null;
     const cx = dx - t*ray.d[0], cy = dy - t*ray.d[1], cz = dz - t*ray.d[2];
-    const rad = entity.pickRadius ? entity.pickRadius * Math.max(entity.scale.x, entity.scale.y, entity.scale.z) : 1.2247;
+    const rad = entity.pickRadius ? entity.pickRadius * Math.max(entity.scale.x, entity.scale.y, entity.scale.z) : 0.866;
     return (cx*cx + cy*cy + cz*cz < rad * rad) ? t : null;
 }
 function pickClosest(ray) {
@@ -285,7 +285,8 @@ function getProjectJSON() {
             pos: { x: e.pos.x, y: e.pos.y, z: e.pos.z }, 
             rot: { x: e.rot.x, y: e.rot.y, z: e.rot.z }, 
             scale: { x: e.scale.x, y: e.scale.y, z: e.scale.z },
-            material: { type: ensureMaterial(e).type, color: ensureMaterial(e).color }
+            material: { type: ensureMaterial(e).type, color: ensureMaterial(e).color, roundness: ensureMaterial(e).roundness, isSculpt: ensureMaterial(e).isSculpt },
+            sculptData: e.isSculptable ? Array.from(e.cpuPos) : null
         });
     });
     return JSON.stringify(saveData);
@@ -360,7 +361,9 @@ function loadProjectData(data) {
                     name: obj.name || "Cube", 
                     isTextured: false,
                     pos: { ...obj.pos }, rot: { ...obj.rot }, scale: { ...obj.scale },
-                    color: obj.material ? [...obj.material.color, 1.0] : [1.0, 0.5, 0.2, 1.0]
+                    color: obj.material ? [...obj.material.color, 1.0] : [1.0, 0.5, 0.2, 1.0],
+                    pickBox: { min: [-0.5, -0.5, -0.5], max: [0.5, 0.5, 0.5] },
+                    pickRadius: 0.866
                 };
                 
                 const mesh = buildCubeMesh();
@@ -368,7 +371,22 @@ function loadProjectData(data) {
                 newCube.idxBuffer = mesh.idxBuf; 
                 newCube.triCount = mesh.triCount;
                 newCube.material = obj.material ? makeMaterial(obj.material.type, obj.material.color) : makeMaterial('matte', [1.0, 0.5, 0.2]);
+                if (obj.material && obj.material.roundness !== undefined) newCube.material.roundness = obj.material.roundness;
+                if (obj.material && obj.material.isSculpt !== undefined) newCube.material.isSculpt = obj.material.isSculpt;
                 
+                // --- RESTORE SCULPTED MESH ---
+                if (obj.sculptData && typeof convertToSculptable === 'function') {
+                    // 1. Convert the basic cube into the 64x64 grid
+                    convertToSculptable(newCube); 
+                    
+                    // 2. Overwrite the new grid's vertices with the saved sculpted ones
+                    newCube.cpuPos.set(obj.sculptData); 
+                    
+                    // 3. Recalculate the lighting (normals) for the new shape
+                    if (typeof updateNormals === 'function') updateNormals(newCube); 
+                }
+                // ------------------------------
+
                 sceneObjects.push(newCube);
             }
         });

@@ -1,5 +1,5 @@
 // =====================================================================
-//  ui.js : Main UI setup, Tree Panel, Export, Spawning, and Context Menu
+//  ui.js : Main UI setup, Export, Spawning, and initialization
 // =====================================================================
 
 (function() {
@@ -35,7 +35,7 @@
             });
 
             // =====================================================================
-            //  TREE PANEL LOGIC (RESTORED)
+            //  TREE PANEL LOGIC
             // =====================================================================
             window.updateTreePanel = function() {
                 const treeContent = document.getElementById('tree-content');
@@ -113,10 +113,22 @@
             
             document.getElementById('spawn-cube')?.addEventListener('click', () => {
                 addMenu.style.display = 'none';
-                const newCube = { name: "Cube", isTextured: false, pos: { x: (Math.random() - 0.5) * 2, y: 0.5, z: (Math.random() - 0.5) * 2 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 }, color: [1.0, 0.5, 0.2, 1.0] };
+                const newCube = { name: "Cube", isTextured: false, pos: { x: (Math.random() - 0.5) * 2, y: 0.5, z: (Math.random() - 0.5) * 2 }, rot: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 }, color: [1.0, 0.5, 0.2, 1.0], pickBox: { min: [-0.5, -0.5, -0.5], max: [0.5, 0.5, 0.5] }, pickRadius: 0.866 };
                 const mesh = buildCubeMesh(); newCube.posBuffer = mesh.posBuf; newCube.normalBuffer = mesh.normBuf; newCube.idxBuffer = mesh.idxBuf; newCube.triCount = mesh.triCount;
                 newCube.material = makeMaterial('matte', [1.0, 0.5, 0.2]);
-                sceneObjects.push(newCube); if(window.updateTreePanel) window.updateTreePanel(); 
+                sceneObjects.push(newCube); 
+                if(window.updateTreePanel) window.updateTreePanel(); 
+                setSelection([newCube], newCube);
+
+                window.pushAction({
+                    type: 'spawn',
+                    undo: function() {
+                        const idx = sceneObjects.indexOf(newCube);
+                        if (idx > -1) sceneObjects.splice(idx, 1);
+                        if (window.selectedEntity === newCube) setSelection([], null);
+                        if (window.updateTreePanel) window.updateTreePanel();
+                    }
+                });
             });
 
             const importGlbBtn = document.getElementById('import-glb-btn'); const glbInput = document.getElementById('glbUpload');
@@ -124,25 +136,90 @@
             glbInput?.addEventListener('change', function(e) {
                 const file = e.target.files[0]; if (!file) return;
                 if (!/\.glb$/i.test(file.name)) { if (typeof trace === 'function') trace("Please pick a .glb file.", "error"); glbInput.value = ''; return; }
-                addMenu.style.display = 'none'; if (typeof loadGLBFile === 'function') loadGLBFile(file);
+                addMenu.style.display = 'none'; 
+                
+                const initialCount = sceneObjects.length;
+                if (typeof loadGLBFile === 'function') {
+                    loadGLBFile(file);
+                    setTimeout(() => {
+                        const added = sceneObjects.length - initialCount;
+                        if (added > 0) {
+                            window.pushAction({
+                                type: 'spawn',
+                                undo: function() {
+                                    sceneObjects.splice(initialCount, added);
+                                    setSelection([], null);
+                                    if (window.updateTreePanel) window.updateTreePanel();
+                                }
+                            });
+                        }
+                    }, 1500); 
+                }
+            });
+
+            document.querySelectorAll('.preset-model').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    addMenu.style.display = 'none';
+                    const modelName = btn.dataset.model;
+                    
+                    if (typeof loadGLBUrl === 'function') {
+                        const assetUrl = `https://appassets.androidplatform.net/assets/models/${modelName}`;
+                        const initialCount = sceneObjects.length;
+                        loadGLBUrl(assetUrl, modelName.replace('.glb', ''));
+                        
+                        setTimeout(() => {
+                            const added = sceneObjects.length - initialCount;
+                            if (added > 0) {
+                                window.pushAction({
+                                    type: 'spawn',
+                                    undo: function() {
+                                        sceneObjects.splice(initialCount, added);
+                                        setSelection([], null);
+                                        if (window.updateTreePanel) window.updateTreePanel();
+                                    }
+                                });
+                            }
+                        }, 1500);
+                    }
+                });
+            });
+
+            document.getElementById('sculpt-btn')?.addEventListener('click', () => {
+                if (window.startSculpting) window.startSculpting();
             });
 
             // --- UNDO SYSTEM ---
             window.undoHistory = [];
+            
+            window.pushAction = function(action) {
+                window.undoHistory.push(action);
+                if (window.undoHistory.length > 30) window.undoHistory.shift();
+            };
+
             window.pushUndo = function() {
                 const sel = (typeof getSelection === 'function') ? getSelection() : []; 
                 if (!sel.length) return;
                 const states = sel.map(e => ({ entity: e, pos: { x: e.pos.x, y: e.pos.y, z: e.pos.z }, rot: { x: e.rot.x, y: e.rot.y, z: e.rot.z }, scale: { x: e.scale.x, y: e.scale.y, z: e.scale.z } }));
-                window.undoHistory.push(states);
-                if (window.undoHistory.length > 20) window.undoHistory.shift();
+                
+                window.pushAction({
+                    type: 'transform',
+                    undo: function() {
+                        states.forEach(s => { s.entity.pos = { ...s.pos }; s.entity.rot = { ...s.rot }; s.entity.scale = { ...s.scale }; });
+                    }
+                });
             };
             
             document.getElementById('undo-btn')?.addEventListener('click', () => {
                 if (window.undoHistory.length === 0) return;
-                const states = window.undoHistory.pop();
-                states.forEach(s => { s.entity.pos = { ...s.pos }; s.entity.rot = { ...s.rot }; s.entity.scale = { ...s.scale }; });
-                if (typeof trace === 'function') trace("Undid last action", "success");
+                const action = window.undoHistory.pop();
+                action.undo();
+                if (typeof trace === 'function') trace(`Undid: ${action.type}`, "success");
                 if (window.onSelectionChanged) window.onSelectionChanged();
+            });
+
+            // --- LOCATE BUTTON ---
+            document.getElementById('locate-btn')?.addEventListener('click', () => {
+                if (typeof locateSelection === 'function') locateSelection();
             });
 
             // --- CONTEXT MENU ---
@@ -172,34 +249,27 @@
             });
 
             // =====================================================================
-            //  EXPORT PICTURE (RESTORED)
+            //  EXPORT PICTURE
             // =====================================================================
             const exportMenu = document.getElementById('export-menu'), exportPreview = document.getElementById('export-preview');
             const saveExportedImage = (res, name) => {
-    if (typeof trace === 'function') trace("Attempting to save image...", "warning");
-    const b64 = res.url.split(',')[1];
-    
-    if (window.Android && window.Android.savePng) { 
-        try {
-            if (typeof trace === 'function') trace("Calling Android.savePng...", "success");
-            window.Android.savePng(name, b64); 
-        } catch(e) {
-            if (typeof trace === 'function') trace("Java crashed: " + e.message, "error");
-        }
-    } else { 
-        if (typeof trace === 'function') trace("Android.savePng NOT FOUND in WebView.", "error");
-        try { 
-            const a = document.createElement('a'); a.href = res.url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); 
-            if (typeof trace === 'function') trace('Downloaded ' + name, "success");
-        } catch (err) { 
-            if (typeof trace === 'function') trace('Export failed: ' + err.message, "error"); 
-        } 
-    }
-    
-    if(document.getElementById('export-img')) document.getElementById('export-img').src = res.url;
-    if(document.getElementById('export-note')) document.getElementById('export-note').textContent = `${name} (${res.w} x ${res.h})`;
-    if(exportPreview) exportPreview.style.display = 'flex';
-};
+                const b64 = res.url.split(',')[1];
+                if (window.Android && window.Android.savePng) { 
+                    try {
+                        window.Android.savePng(name, b64); 
+                        if (typeof trace === 'function') trace('Requested Android to save: ' + name, "success"); 
+                    } catch (e) {
+                        if (typeof trace === 'function') trace('Failed to call Android.savePng: ' + e.message, "error"); 
+                    }
+                } else { 
+                    try { 
+                        const a = document.createElement('a'); a.href = res.url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); 
+                    } catch (err) {} 
+                }
+                if(document.getElementById('export-img')) document.getElementById('export-img').src = res.url;
+                if(document.getElementById('export-note')) document.getElementById('export-note').textContent = `${name} (${res.w} x ${res.h})`;
+                if(exportPreview) exportPreview.style.display = 'flex';
+            };
             
             document.getElementById('export-btn')?.addEventListener('click', () => { if(exportMenu) exportMenu.style.display = 'flex'; });
             document.getElementById('export-cancel')?.addEventListener('click', () => { if(exportMenu) exportMenu.style.display = 'none'; });
@@ -223,122 +293,161 @@
                 }));
             }
 
-            // --- SAVE BUTTON & CUSTOM MODAL ---
-const saveModal = document.getElementById('save-modal');
-const saveNameInput = document.getElementById('save-project-name');
-let isSavingFromBackButton = false;
+            // =====================================================================
+            //  SAVE PROJECT & CUSTOM MODAL
+            // =====================================================================
+            const saveModal = document.getElementById('save-modal');
+            const saveNameInput = document.getElementById('save-project-name');
+            let isSavingFromBackButton = false;
 
-// This is called by MainActivity.java
-window.handleAndroidBackButton = function() {
-    if (window.isEditorOpen) {
-        // We are in the editor. Ask to save.
-        isSavingFromBackButton = true;
-        saveNameInput.value = window.currentProjectName || "Project 1";
-        saveModal.classList.add('open');
-    } else {
-        // We are on the home screen. Close the app.
-        if (typeof Android !== 'undefined' && Android.exitApp) {
-            Android.exitApp();
-        }
-    }
-};
-
-document.getElementById('save-btn')?.addEventListener('click', () => {
-    if (typeof Android === 'undefined') return alert("Saving requires the APK version.");
-    isSavingFromBackButton = false; // Opened manually, not via back button
-    saveNameInput.value = window.currentProjectName || "Project 1";
-    saveModal.classList.add('open');
-});
-
-document.getElementById('save-cancel-btn')?.addEventListener('click', () => {
-    saveModal.classList.remove('open');
-    
-    // If they clicked back, but canceled the save, just take them home anyway
-    if (isSavingFromBackButton) {
-        isSavingFromBackButton = false;
-        if (typeof window.goHome === 'function') window.goHome();
-    }
-});
-
-document.getElementById('save-confirm-btn')?.addEventListener('click', () => {
-    const name = saveNameInput.value.trim();
-    if (!name) return alert("Please enter a project name.");
-    
-    window.currentProjectName = name;
-    saveModal.classList.remove('open');
-    
-    if (typeof trace === 'function') trace("Saving project...", "success");
-    
-    if (typeof getProjectJSON === 'function' && typeof exportView === 'function') {
-        const json = getProjectJSON();
-        const thumb = exportView('thumbnail').url; 
-        
-        Android.saveProject(name + ".kinju", json, thumb);
-        
-        // If they pressed back, take them to the home screen after saving
-        if (isSavingFromBackButton) {
-            isSavingFromBackButton = false;
-            setTimeout(() => {
-                if (typeof window.goHome === 'function') window.goHome();
-            }, 500); // Small delay to ensure the save finishes
-        }
-    }
-});
-
-// =====================================================================
-//  UPDATE SYSTEM (GOLDEN NOTICE)
-// =====================================================================
-const updateNoticeModal = document.getElementById('update-notice-modal');
-const updateNoticeText = document.getElementById('update-notice-text');
-
-document.getElementById('update-btn')?.addEventListener('click', async () => {
-    const url = document.getElementById('update-url').value.trim();
-    if (!url) return trace("Please enter a valid URL.", "warning");
-    
-    trace("Checking for updates at " + url + "...", "success");
-    const filesToUpdate = ["style.css", "debug.js", "shaders.js", "init.js", "engine.js", "skin.js", "environment.js", "paint.js", "render.js", "glb-loader.js", "ui.js", "home.js", "view.js", "settings.js", "touch.js"];
-    let successCount = 0;
-    
-    for (const file of filesToUpdate) {
-        try {
-            const res = await fetch(url + "/" + file + "?t=" + Date.now());
-            if (res.ok) {
-                const text = await res.text();
-                localStorage.setItem('update_' + file, text);
-                successCount++;
-                trace(`Downloaded: ${file}`, "complied");
+            function getNextProjectName() {
+                let maxNum = 0;
+                let hasProject1 = false;
+                if (typeof Android !== 'undefined' && Android.getProjects) {
+                    try {
+                        const projectsStr = Android.getProjects();
+                        const projects = JSON.parse(projectsStr);
+                        projects.forEach(p => {
+                            const name = p.filename.replace('.kinju', '');
+                            const match = name.match(/^Project (\d+)$/i);
+                            if (match) {
+                                const num = parseInt(match[1], 10);
+                                if (num > maxNum) maxNum = num;
+                            }
+                            if (name.toLowerCase() === 'project 1') hasProject1 = true;
+                        });
+                    } catch(e) {}
+                }
+                if (maxNum === 0 && !hasProject1) return 'Project 1';
+                return 'Project ' + (maxNum + 1);
             }
-        } catch (e) {}
-    }
-    
-    if (successCount > 0) {
-        // Show the GOLDEN border notice
-        updateNoticeText.textContent = `Successfully downloaded ${successCount} updated files.`;
-        updateNoticeModal.classList.add('open');
-    } else {
-        trace("Update failed. No files found at that URL.", "error");
-    }
-});
 
-document.getElementById('update-notice-ok')?.addEventListener('click', () => {
-    window.location.reload();
-});
+            document.getElementById('home-btn')?.addEventListener('click', () => {
+                if (typeof window.goHome === 'function') window.goHome();
+            });
 
-document.getElementById('revert-btn')?.addEventListener('click', () => {
-    if (confirm("Are you sure you want to revert to the original app version?")) {
-        const keys = Object.keys(localStorage);
-        keys.forEach(k => { if (k.startsWith('update_')) localStorage.removeItem(k); });
-        window.location.reload();
-    }
-});
+            window.handleAndroidBackButton = function() {
+                if (saveModal && saveModal.classList.contains('open')) {
+                    document.getElementById('save-cancel-btn').click();
+                    return "handled";
+                }
+                
+                if (window.isEditorOpen) {
+                    isSavingFromBackButton = true;
+                    saveNameInput.value = (window.currentProjectName && window.currentProjectName.trim() !== "") 
+                        ? window.currentProjectName 
+                        : getNextProjectName();
+                    saveModal.classList.add('open');
+                    return "handled";
+                }
+                
+                return "exit";
+            };
+
+            document.getElementById('save-btn')?.addEventListener('click', () => {
+                if (typeof Android === 'undefined') return alert("Saving requires the APK version.");
+                isSavingFromBackButton = false;
+                saveNameInput.value = (window.currentProjectName && window.currentProjectName.trim() !== "") 
+                    ? window.currentProjectName 
+                    : getNextProjectName();
+                saveModal.classList.add('open');
+            });
+
+            document.getElementById('save-cancel-btn')?.addEventListener('click', () => {
+                saveModal.classList.remove('open');
+                if (isSavingFromBackButton) {
+                    isSavingFromBackButton = false;
+                    if (typeof window.goHome === 'function') window.goHome();
+                }
+            });
+
+            document.getElementById('save-confirm-btn')?.addEventListener('click', () => {
+                const name = saveNameInput.value.trim();
+                if (!name) return alert("Please enter a project name.");
+                
+                window.currentProjectName = name;
+                saveModal.classList.remove('open');
+                
+                if (typeof trace === 'function') trace("Saving project...", "success");
+                
+                try {
+                    if (typeof getProjectJSON === 'function' && typeof exportView === 'function') {
+                        const json = getProjectJSON();
+                        const thumb = exportView('thumbnail').url; 
+                        
+                        if (typeof Android !== 'undefined' && Android.saveProject) {
+                            Android.saveProject(name + ".kinju", json, thumb);
+                        }
+                    }
+                } catch (err) {
+                    console.error("Save failed:", err);
+                    if (typeof trace === 'function') trace("Save error: " + err.message, "error");
+                }
+                
+                if (isSavingFromBackButton) {
+                    isSavingFromBackButton = false;
+                    setTimeout(() => {
+                        if (typeof window.goHome === 'function') window.goHome();
+                    }, 500);
+                }
+            });
 
             // =====================================================================
-            //  INITIALIZE SUB-MODULES
+            //  UPDATE SYSTEM
             // =====================================================================
-            if (typeof initHome === 'function') initHome();
-            if (typeof initViewModes === 'function') initViewModes();
-            if (typeof initSettings === 'function') initSettings();
-            if (typeof initTouch === 'function') initTouch();
+            const updateNoticeModal = document.getElementById('update-notice-modal');
+            const updateNoticeText = document.getElementById('update-notice-text');
+
+            document.getElementById('update-btn')?.addEventListener('click', async () => {
+                const url = document.getElementById('update-url').value.trim();
+                if (!url) return trace("Please enter a valid URL.", "warning");
+                
+                trace("Checking for updates at " + url + "...", "success");
+                const filesToUpdate = ["style.css", "debug.js", "shaders.js", "init.js", "engine.js", "skin.js", "environment.js", "paint.js", "render.js", "glb-loader.js", "ui.js", "home.js", "view.js", "settings.js", "touch.js", "animation.js", "video.js", "skeletal.js", "sculpt.js"];
+                let successCount = 0;
+                
+                for (const file of filesToUpdate) {
+                    try {
+                        const res = await fetch(url + "/" + file + "?t=" + Date.now());
+                        if (res.ok) {
+                            const text = await res.text();
+                            localStorage.setItem('update_' + file, text);
+                            successCount++;
+                            trace(`Downloaded: ${file}`, "complied");
+                        }
+                    } catch (e) {}
+                }
+                
+                if (successCount > 0) {
+                    updateNoticeText.textContent = `Successfully downloaded ${successCount} updated files.`;
+                    updateNoticeModal.classList.add('open');
+                } else {
+                    trace("Update failed. No files found at that URL.", "error");
+                }
+            });
+
+            document.getElementById('update-notice-ok')?.addEventListener('click', () => {
+                window.location.reload();
+            });
+
+            document.getElementById('revert-btn')?.addEventListener('click', () => {
+                if (confirm("Are you sure you want to revert to the original app version?")) {
+                    const keys = Object.keys(localStorage);
+                    keys.forEach(k => { if (k.startsWith('update_')) localStorage.removeItem(k); });
+                    window.location.reload();
+                }
+            });
+
+// =====================================================================
+//  INITIALIZE SUB-MODULES
+// =====================================================================
+if (typeof initHome === 'function') initHome();
+if (typeof initViewModes === 'function') initViewModes();
+if (typeof initSettings === 'function') initSettings();
+if (typeof initTouch === 'function') initTouch();
+if (typeof window.initStep2 === 'function') window.initStep2();
+if (typeof initSkeletalUI === 'function') initSkeletalUI();
+if (typeof initSculpt === 'function') initSculpt();
 
         } catch(e) {
             console.error("Kinju: UI setup failed:", e);

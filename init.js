@@ -73,7 +73,8 @@ function getLitUniforms(prog) {
         shadowOn: 'uShadowOn', shadowStrength: 'uShadowStrength', shadowSoft: 'uShadowSoft', shadowBias: 'uShadowBias',
         sunShadowOn: 'uSunShadowOn', sunVP: 'uSunVP', sunRange: 'uSunRange', sunShadow: 'uSunShadow',
         plCount: 'uPLCount', plPos: 'uPLPos', plColor: 'uPLColor', plRange: 'uPLRange', ps0: 'uPS0', ps1: 'uPS1', ps2: 'uPS2', ps3: 'uPS3',
-        viewMode: 'uViewMode', objectType: 'uObjectType'
+        viewMode: 'uViewMode', objectType: 'uObjectType',
+        roundness: 'uRoundness', normalMatrix: 'uNormalMatrix' // <--- ADDED
     };
     const out = {}; 
     for (const k in names) out[k] = gl.getUniformLocation(prog, names[k]); 

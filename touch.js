@@ -27,6 +27,17 @@ window.initTouch = function() {
     if (canvasElement) {
         canvasElement.addEventListener('touchstart', (e) => {
             window.cameraAnim = null;
+            
+            // --- SCULPT INTERCEPT ---
+            if (window.isSculpting && e.touches.length === 1) {
+                // Save the snapshot BEFORE we deform it
+                if (typeof window.pushSculptUndo === 'function') window.pushSculptUndo();
+                
+                if (typeof window.handleSculptTouch === 'function') window.handleSculptTouch(e.touches[0].clientX, e.touches[0].clientY);
+                return;
+            }
+            // ------------------------
+
             if (painting && e.touches.length > 1) { paintEnd(); painting = false; }
             if (PL.enabled && e.touches.length === 1) { painting = true; paintBegin(e.touches[0].clientX, e.touches[0].clientY); return; }
             if (e.touches.length === 1) {
@@ -47,6 +58,13 @@ window.initTouch = function() {
         });
         
         canvasElement.addEventListener('touchmove', (e) => {
+            // --- SCULPT INTERCEPT ---
+            if (window.isSculpting && e.touches.length === 1) {
+                if (typeof window.handleSculptTouch === 'function') window.handleSculptTouch(e.touches[0].clientX, e.touches[0].clientY);
+                return;
+            }
+            // ------------------------
+
             if (painting) { if (e.touches.length === 1) paintMove(e.touches[0].clientX, e.touches[0].clientY); return; }
             clearTimeout(longPressTimer);
             if (window.gizmoDrag) { if (e.touches.length === 1) updateGizmoDrag(e.touches[0].clientX, e.touches[0].clientY); return; }
@@ -57,13 +75,15 @@ window.initTouch = function() {
             } else if (e.touches.length === 2) {
                 const currentDistance = getDistance(e.touches);
                 window.cameraRadius = initialRadius * (initialPinchDistance / currentDistance); 
-                window.cameraRadius = Math.min(100000, Math.max(0.001, window.cameraRadius));
+                window.cameraRadius = Math.min(100000, Math.max(0.00001, window.cameraRadius));
                 const cx = (e.touches[0].pageX + e.touches[1].pageX) / 2, cy = (e.touches[0].pageY + e.touches[1].pageY) / 2;
                 panCamera(cx - lastCX, cy - lastCY); lastCX = cx; lastCY = cy;
             }
         });
         
         canvasElement.addEventListener('touchend', (e) => {
+            if (window.isSculpting) return;
+            
             if (painting) { paintEnd(); painting = false; return; }
             clearTimeout(longPressTimer);
             if (window.gizmoDrag) { window.gizmoDrag = null; isDragging = false; return; }

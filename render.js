@@ -113,9 +113,20 @@ function drawTexturedNode(entity, matrix) {
 
 function drawSolidColorNode(entity, matrix) {
     gl.bindBuffer(gl.ARRAY_BUFFER, entity.posBuffer); gl.vertexAttribPointer(programInfo.attribLocations.position, 3, gl.FLOAT, false, 0, 0); gl.enableVertexAttribArray(programInfo.attribLocations.position);
+    
+    // Bind Normals for Sculpted objects
+    if (entity.normalBuffer && programInfo.attribLocations.normal >= 0) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, entity.normalBuffer); 
+        gl.vertexAttribPointer(programInfo.attribLocations.normal, 3, gl.FLOAT, false, 0, 0); 
+        gl.enableVertexAttribArray(programInfo.attribLocations.normal);
+        gl.uniform1f(programInfo.lit.useNormals, 1);
+        gl.uniformMatrix3fv(programInfo.lit.normalMatrix, false, normalMatrix3(matrix));
+    } else {
+        gl.uniform1f(programInfo.lit.useNormals, 0);
+    }
+
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, entity.idxBuffer); gl.uniformMatrix4fv(programInfo.uniformLocations.modelViewMatrix, false, matrix);
-    gl.uniform1f(programInfo.lit.useNormals, 0);
-    gl.drawElements(gl.TRIANGLES, entity.triCount, gl.UNSIGNED_SHORT, 0);
+    gl.drawElements(gl.TRIANGLES, entity.triCount, entity.indexType || gl.UNSIGNED_SHORT, 0);
 }
 
 function drawEntity(entity, cameraMatrix, projectionMatrix, opts, parentMatrix) {
@@ -128,9 +139,9 @@ function drawEntity(entity, cameraMatrix, projectionMatrix, opts, parentMatrix) 
     const pInfo = entity.isTextured ? skinProgramInfo : programInfo;
     gl.useProgram(pInfo.program);
     gl.uniformMatrix4fv(pInfo.uniformLocations.projectionMatrix, false, projectionMatrix);
+    
     if (pInfo._pass !== window.__passId) { applyLight(pInfo, cameraMatrix); applyEnvUniforms(pInfo, cameraMatrix); pInfo._pass = window.__passId; }
     
-    // --- VIEW MODE UNIFORMS ---
     if (pInfo.lit.viewMode) gl.uniform1i(pInfo.lit.viewMode, window.viewMode || 1); 
     if (pInfo.lit.objectType) {
         let objType = 0;
@@ -211,7 +222,11 @@ function drawWorld(cameraMatrix, projectionMatrix, exclude, reflecting, eyePos) 
     }
     
     window.currentEmitMode = 0;
-    for (const entity of opaqueList) { if (!entity.parent) renderHierarchy(entity, IDENTITY, cameraMatrix, projectionMatrix, reflecting); }
+    for (const entity of opaqueList) { 
+        if (!entity.parent) {
+            renderHierarchy(entity, IDENTITY, cameraMatrix, projectionMatrix, reflecting); 
+        }
+    }
 
     if (!reflecting && !window.exporting && window.selectionGlow > 0) {
         const sel = getSelection();
@@ -236,10 +251,13 @@ function selectionBounds() {
     const sel = getSelection(); if (!sel.length) return null;
     const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
     for (const e of sel) {
-        if (!e.pos) continue;
-        const c = entityCenter(e), sMax = Math.max(e.scale.x, e.scale.y, e.scale.z);
-        const r = e.pickRadius ? e.pickRadius * sMax : (e.isTextured ? 1.1 : 0.87) * sMax;
-        for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], c[k] - r); mx[k] = Math.max(mx[k], c[k] + r); }
+        const targets = (e.children && e.children.length > 0 && !e.posBuffer) ? e.children : [e];
+        for (const t of targets) {
+            if (!t.pos) continue;
+            const c = entityCenter(t), sMax = Math.max(t.scale.x, t.scale.y, t.scale.z);
+            const r = t.pickRadius ? t.pickRadius * sMax : (t.isTextured ? 1.1 : 0.87) * sMax;
+            for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], c[k] - r); mx[k] = Math.max(mx[k], c[k] + r); }
+        }
     }
     if (mn[0] === Infinity) return null;
     const center = [(mn[0] + mx[0]) / 2, (mn[1] + mx[1]) / 2, (mn[2] + mx[2]) / 2];
@@ -275,8 +293,12 @@ function resizeCanvas() {
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
 }
 
-// one complete picture of the scene (shadows, reflections, sky, world, dust, bloom, gizmo)
 function renderScene() {
+    if (window.skeletal && typeof renderSkeletal === 'function') {
+        renderSkeletal();
+        return; 
+    }
+
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
 
     updateShadows();
@@ -284,7 +306,6 @@ function renderScene() {
     const fp = sceneFingerprint(); const sceneChanged = fp !== lastReflectHash; lastReflectHash = fp;
     let reflectorCount = 0;
     
-    // EARLY EXIT: Only do reflections in Mode 1
     if (window.viewMode === 1 || window.viewMode === undefined) {
         for (const entity of sceneObjects) {
             if (entity.isGroup) continue;
@@ -296,7 +317,6 @@ function renderScene() {
         }
     }
 
-    // EARLY EXIT: Bypass Post-Processing (Bloom/MSAA) in Modes 2, 3, 4
     let postActive = false;
     if ((window.viewMode === 1 || window.viewMode === undefined) && postNeeded()) {
         ensurePostTargets(canvas.width, canvas.height); 
@@ -327,7 +347,6 @@ function renderScene() {
 
 function drawScene() {
     try {
-        // --- FIX: Default to View Mode 1 so shadows always render on the first frame ---
         if (!window.viewMode) window.viewMode = 1; 
         
         resizeCanvas();
@@ -336,7 +355,14 @@ function drawScene() {
         window.totalTriangles = 0;
         if (window.selectionGlow > 0) { window.selectionGlow -= 0.02; if (window.selectionGlow < 0) window.selectionGlow = 0; }
         
-        renderScene();
+        if (typeof ANIM !== 'undefined' && ANIM.playing) {
+            if (typeof animationTick === 'function') animationTick();
+            const cam = typeof activeCameraAt === 'function' ? activeCameraAt(ANIM.time) : null;
+            if (cam) { if (typeof withCamera === 'function') withCamera(cam, renderScene); } 
+            else { renderScene(); }
+        } else {
+            renderScene();
+        }
 
         const now = performance.now(); const delta = now - lastFrameTime; lastFrameTime = now; frameCount++; fpsAccum += delta;
         const triDisplay = document.getElementById('tri-count');
@@ -354,48 +380,26 @@ function drawScene() {
     } catch (error) { trace(`RENDER CRASH: ${error.message}`, "error"); return; }
 }
 
-// ---------------------------------------------------------------------
-//  Export a picture of the current view (same camera) at a fixed size. Grid lines are hidden but shadows stay.
-// ---------------------------------------------------------------------
 const EXPORT_SIZES = { youtube: [2560, 1440], thumbnail: [1280, 720], portrait: [1080, 1920], standard: [1600, 1200] };
-
 function exportView(fmt) {
     try {
         if (typeof trace === 'function') trace("Starting export for " + fmt + "...", "success");
-        
         let [W, H] = EXPORT_SIZES[fmt] || EXPORT_SIZES.thumbnail;
         const maxDim = Math.min(4096, gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) || 4096); 
         if (Math.max(W, H) > maxDim) { const s = maxDim / Math.max(W, H); W = Math.floor(W * s); H = Math.floor(H * s); }
-        
         if (typeof flushPaint === 'function') flushPaint();
-        
         const prev = { w: canvas.width, h: canvas.height, fov: window.fovValue };
         const aS = prev.w / prev.h, aE = W / H, tanOld = Math.tan(prev.fov * Math.PI / 360), tanNew = Math.max(tanOld, tanOld * aS / aE);
         const pixels = new Uint8Array(W * H * 4);
-        
-        window.fovValue = Math.atan(tanNew) * 360 / Math.PI; 
-        canvas.width = W; canvas.height = H; 
-        window.exporting = true;
-        
-        renderScene(); 
-        
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null); 
-        gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, pixels); 
-        
-        window.exporting = false; 
-        window.fovValue = prev.fov; 
-        canvas.width = prev.w; canvas.height = prev.h;
-        
-        const c2 = document.createElement('canvas'); c2.width = W; c2.height = H; 
-        const cx = c2.getContext('2d'), img = cx.createImageData(W, H);
-        
+        window.fovValue = Math.atan(tanNew) * 360 / Math.PI; canvas.width = W; canvas.height = H; window.exporting = true;
+        renderScene(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, pixels); 
+        window.exporting = false; window.fovValue = prev.fov; canvas.width = prev.w; canvas.height = prev.h;
+        const c2 = document.createElement('canvas'); c2.width = W; c2.height = H; const cx = c2.getContext('2d'), img = cx.createImageData(W, H);
         for (let y = 0; y < H; y++) img.data.set(pixels.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4);
         for (let i = 3; i < img.data.length; i += 4) img.data[i] = 255;
         cx.putImageData(img, 0, 0);
-        
         if (typeof trace === 'function') trace("Export rendered successfully.", "success");
         return { url: c2.toDataURL('image/png'), w: W, h: H };
-        
     } catch(err) {
         window.exporting = false;
         if (typeof trace === 'function') trace("CRASH during exportView: " + err.message, "error");

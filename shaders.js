@@ -11,10 +11,29 @@ uniform int uMatType; uniform vec3 uTint; uniform float uOpacity; uniform float 
 uniform float uReflect; uniform float uDetail; uniform float uScale; uniform float uGlow; uniform float uSteps; uniform float uSoft;
 uniform samplerCube uEnvMap; uniform float uEnvOn; uniform float uEnvMaxLod; uniform float uUseNormals;
 uniform int uViewMode; uniform int uObjectType;
+uniform float uRoundness;
+uniform mat3 uNormalMatrix;
 out vec4 outColor;
 
 vec4 shade(vec3 albedo, float baseAlpha) {
     vec3 N = normalize(cross(dFdx(vViewPos), dFdy(vViewPos))); if (uUseNormals > 0.5) { N = normalize(vNormal); if (!gl_FrontFacing) N = -N; }
+    
+    // --- NOMAD SCULPT (SDF ROUNDING) ---
+    if (uRoundness > 0.001) {
+        vec3 halfSize = vec3(0.5);
+        vec3 p = vObjPos; 
+        vec3 q = abs(p) - (halfSize - vec3(uRoundness));
+        float d = length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0) - uRoundness;
+        
+        if (d > 0.0) discard; 
+
+        if (d > -0.05) {
+            vec3 localNormal = normalize(p - clamp(p, -halfSize + vec3(uRoundness), halfSize - vec3(uRoundness)));
+            N = normalize(uNormalMatrix * localNormal); 
+        }
+    }
+    // -----------------------------------
+
     vec3 V = normalize(-vViewPos); vec3 L = normalize(uCamRot * uSunDir);
     float ndl = dot(N, L); float ndv = max(dot(N, V), 0.0);
 
@@ -77,6 +96,8 @@ uniform float uScale; uniform float uGlow; uniform float uSteps; uniform float u
 uniform float uEnvMaxLod; uniform float uUseNormals; uniform vec3 uCamPos; uniform vec3 uSkyZenith; uniform vec3 uSkyHorizon;
 uniform vec3 uSkyGround; uniform int uEmitMode;
 uniform int uViewMode; uniform int uObjectType;
+uniform float uRoundness;
+uniform mat3 uNormalMatrix;
 
 uniform float uShadowOn; uniform float uShadowStrength; uniform float uShadowSoft; uniform float uShadowBias; uniform float uSunShadowOn;
 uniform mat4 uSunVP; uniform float uSunRange; uniform sampler2D uSunShadow; uniform int uPLCount;
@@ -91,6 +112,23 @@ out vec4 outColor;
 
 vec4 shade(vec3 albedo, float baseAlpha) {
     vec3 N = normalize(cross(dFdx(vViewPos), dFdy(vViewPos))); if (uUseNormals > 0.5) { N = normalize(vNormal); if (!gl_FrontFacing) N = -N; }
+    
+    // --- NOMAD SCULPT (SDF ROUNDING) ---
+    if (uRoundness > 0.001) {
+        vec3 halfSize = vec3(0.5);
+        vec3 p = vObjPos; 
+        vec3 q = abs(p) - (halfSize - vec3(uRoundness));
+        float d = length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0) - uRoundness;
+        
+        if (d > 0.0) discard; 
+
+        if (d > -0.05) {
+            vec3 localNormal = normalize(p - clamp(p, -halfSize + vec3(uRoundness), halfSize - vec3(uRoundness)));
+            N = normalize(uNormalMatrix * localNormal); 
+        }
+    }
+    // -----------------------------------
+
     vec3 V = normalize(-vViewPos); vec3 L = normalize(uCamRot * uSunDir);
     float ndl = dot(N, L); float ndv = max(dot(N, V), 0.0);
     
@@ -112,7 +150,6 @@ vec4 shade(vec3 albedo, float baseAlpha) {
         return vec4(outc, 1.0);
     } 
     if (uViewMode == 3) { 
-        // Apply the shadow to the simple grayscale light!
         float simpleLight = (max(ndl, 0.0) * 0.7 + 0.3) * sunSh; 
         vec3 outc = vec3(simpleLight);
         if (uGlow > 0.01) outc = vec3(1.0, 0.8, 0.0); 
