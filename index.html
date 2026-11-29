@@ -1,0 +1,1124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+  <title>Kinju - 3D Animation & Modeling Studio | Download APK</title>
+  <meta name="description" content="Download Kinju - The WebGL 3D animation, posing, and skin modeling studio for Android. Built by Kato.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      /* Signature Electric Lime Accent & Holographic Cyan Palette */
+      --accent-lime: #7fd146;            /* oklch(0.78 0.19 135) - signature electric cyber lime */
+      --accent-lime-glow: rgba(127, 209, 70, 0.4);
+      --accent-lime-dim: rgba(127, 209, 70, 0.12);
+      --holo-cyan: #38d8d8;             /* Neon holographic matrix cyan */
+      --holo-cyan-glow: rgba(56, 216, 216, 0.3);
+      
+      --bg-dark: #090c13;               /* Deep cyber space background */
+      --bg-card: rgba(16, 21, 31, 0.88);/* Glassmorphic card */
+      --bg-card-hover: rgba(22, 29, 43, 0.95);
+      --border: rgba(255, 255, 255, 0.08);
+      --border-accent: rgba(127, 209, 70, 0.35);
+      --border-holo: rgba(56, 216, 216, 0.28);
+      
+      --text-main: #f3f6fc;
+      --text-muted: #9ba8bc;
+      --text-dim: #627188;
+      --radius-sm: 6px;
+      --radius-md: 12px;
+      --radius-lg: 18px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+      line-height: 1.6;
+      position: relative;
+    }
+
+    /* Fixed Stable 3D Background Canvas */
+    #holoCanvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 0;
+      display: block;
+      will-change: transform;
+    }
+
+    /* Ambient Holographic Radial Glow */
+    .glow-sphere {
+      position: fixed;
+      top: -120px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 800px;
+      height: 480px;
+      background: radial-gradient(circle, rgba(127, 209, 70, 0.12) 0%, rgba(56, 216, 216, 0.06) 45%, transparent 75%);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* Subtle Cyber Matrix Grid Overlay */
+    .scanline-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.18) 50%);
+      background-size: 100% 4px;
+      pointer-events: none;
+      z-index: 2;
+      opacity: 0.35;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      background: rgba(9, 12, 19, 0.85);
+      border-bottom: 1px solid var(--border);
+      z-index: 50;
+      padding: 1rem 1.5rem;
+    }
+
+    .nav-container {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      text-decoration: none;
+      color: inherit;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent-lime), #10b981);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 1.15rem;
+      color: #0b1505;
+      box-shadow: 0 0 16px var(--accent-lime-glow);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .brand-icon::after {
+      content: '';
+      position: absolute;
+      top: -50%;
+      left: -50%;
+      width: 200%;
+      height: 200%;
+      background: linear-gradient(45deg, transparent 40%, rgba(255, 255, 255, 0.6) 50%, transparent 60%);
+      transform: rotate(30deg);
+      animation: brandShimmer 4s infinite ease-in-out;
+    }
+
+    @keyframes brandShimmer {
+      0%, 70% { transform: translateX(-120%) rotate(30deg); }
+      100% { transform: translateX(120%) rotate(30deg); }
+    }
+
+    .brand-name {
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 1.25rem;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .brand-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      font-weight: 600;
+      padding: 0.15rem 0.45rem;
+      border-radius: 4px;
+      background: var(--accent-lime-dim);
+      color: var(--accent-lime);
+      border: 1px solid var(--border-accent);
+      letter-spacing: 0.05em;
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 1.5rem;
+      align-items: center;
+    }
+
+    .nav-links a {
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 0.92rem;
+      font-weight: 500;
+      position: relative;
+      transition: color 0.25s, text-shadow 0.25s;
+    }
+
+    .nav-links a:hover {
+      color: var(--accent-lime);
+      text-shadow: 0 0 12px var(--accent-lime-glow);
+    }
+
+    .nav-links a::after {
+      content: '';
+      position: absolute;
+      bottom: -4px;
+      left: 0;
+      width: 0;
+      height: 2px;
+      background: var(--accent-lime);
+      box-shadow: 0 0 8px var(--accent-lime);
+      transition: width 0.25s ease;
+    }
+
+    .nav-links a:hover::after {
+      width: 100%;
+    }
+
+    main {
+      position: relative;
+      z-index: 10;
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 3rem 1.5rem 6rem;
+    }
+
+    /* Hero Section */
+    .hero {
+      text-align: center;
+      padding: 2.5rem 1rem 4rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.35rem 0.95rem;
+      background: rgba(17, 27, 20, 0.75);
+      border: 1px solid var(--border-accent);
+      border-radius: 9999px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem;
+      color: var(--accent-lime);
+      margin-bottom: 2rem;
+      box-shadow: 0 0 20px rgba(127, 209, 70, 0.18), inset 0 0 10px rgba(127, 209, 70, 0.08);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .badge-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-lime);
+      box-shadow: 0 0 10px var(--accent-lime);
+      animation: pulseDot 2s infinite ease-in-out;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.4); opacity: 0.65; }
+    }
+
+    .hero-title {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: clamp(2.4rem, 6vw, 4.2rem);
+      font-weight: 800;
+      line-height: 1.15;
+      letter-spacing: -0.035em;
+      max-width: 820px;
+      margin-bottom: 1.5rem;
+    }
+
+    .hero-title span {
+      background: linear-gradient(135deg, var(--accent-lime) 10%, #4ade80 50%, var(--holo-cyan) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 0 35px rgba(127, 209, 70, 0.35);
+    }
+
+    .hero-subtitle {
+      font-size: clamp(1rem, 2.5vw, 1.22rem);
+      color: var(--text-muted);
+      max-width: 640px;
+      margin-bottom: 2.75rem;
+      line-height: 1.65;
+    }
+
+    /* Holographic Download Card Container */
+    .download-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 2.25rem 2rem;
+      max-width: 480px;
+      width: 100%;
+      box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.7), 0 0 30px rgba(127, 209, 70, 0.08);
+      position: relative;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      transition: border-color 0.3s, box-shadow 0.3s;
+    }
+
+    .download-box:hover {
+      border-color: var(--border-accent);
+      box-shadow: 0 25px 50px -15px rgba(0, 0, 0, 0.8), 0 0 35px rgba(127, 209, 70, 0.15);
+    }
+
+    .download-box::before, .download-box::after {
+      content: '';
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      border-color: var(--accent-lime);
+      pointer-events: none;
+      opacity: 0.6;
+      transition: opacity 0.3s;
+    }
+
+    .download-box::before {
+      top: -1px;
+      left: -1px;
+      border-top: 2px solid var(--accent-lime);
+      border-left: 2px solid var(--accent-lime);
+      border-top-left-radius: var(--radius-lg);
+    }
+
+    .download-box::after {
+      bottom: -1px;
+      right: -1px;
+      border-bottom: 2px solid var(--accent-lime);
+      border-right: 2px solid var(--accent-lime);
+      border-bottom-right-radius: var(--radius-lg);
+    }
+
+    .download-box:hover::before, .download-box:hover::after {
+      opacity: 1;
+      filter: drop-shadow(0 0 6px var(--accent-lime));
+    }
+
+    /* Holographic Action Button */
+    .btn-download {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.85rem;
+      width: 100%;
+      padding: 1.15rem 1.75rem;
+      background: linear-gradient(135deg, #74c73f, #16a34a);
+      color: #071503;
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 700;
+      font-size: 1.12rem;
+      border-radius: var(--radius-md);
+      text-decoration: none;
+      position: relative;
+      overflow: hidden;
+      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      box-shadow: 0 0 25px var(--accent-lime-glow), inset 0 1px 1px rgba(255, 255, 255, 0.6), 0 10px 25px -8px rgba(0, 0, 0, 0.6);
+      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .btn-download .laser-beam {
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 80%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.65), rgba(56, 216, 216, 0.5), transparent);
+      transform: skewX(-25deg);
+      pointer-events: none;
+      animation: laserSweep 3.5s infinite ease-in-out;
+    }
+
+    @keyframes laserSweep {
+      0%, 65% { left: -100%; }
+      100% { left: 200%; }
+    }
+
+    .btn-download .corner-tick {
+      position: absolute;
+      width: 7px;
+      height: 7px;
+      pointer-events: none;
+      transition: all 0.3s ease;
+      opacity: 0.7;
+    }
+
+    .corner-tick.tl {
+      top: 3px;
+      left: 3px;
+      border-top: 2px solid #fff;
+      border-left: 2px solid #fff;
+    }
+
+    .corner-tick.br {
+      bottom: 3px;
+      right: 3px;
+      border-bottom: 2px solid #fff;
+      border-right: 2px solid #fff;
+    }
+
+    .btn-download:hover {
+      transform: translateY(-3px) scale(1.015);
+      background: linear-gradient(135deg, #8fe054, #22c55e);
+      box-shadow: 0 0 40px rgba(127, 209, 70, 0.7), 0 0 20px var(--holo-cyan-glow), inset 0 1px 2px rgba(255, 255, 255, 0.8);
+      color: #030e01;
+    }
+
+    .btn-download:hover .corner-tick {
+      opacity: 1;
+      transform: scale(1.3);
+      filter: drop-shadow(0 0 4px #fff);
+    }
+
+    .btn-download:active {
+      transform: translateY(1px) scale(0.985);
+      box-shadow: 0 0 15px var(--accent-lime-glow);
+    }
+
+    .holo-micro-cube {
+      width: 20px;
+      height: 20px;
+      perspective: 300px;
+      display: inline-block;
+      margin-left: -2px;
+    }
+
+    .holo-micro-cube-inner {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      animation: spinMicroCube 6s linear infinite;
+    }
+
+    @keyframes spinMicroCube {
+      0% { transform: rotateX(0deg) rotateY(0deg); }
+      100% { transform: rotateX(360deg) rotateY(360deg); }
+    }
+
+    .micro-face {
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      border: 1.5px solid #071503;
+      background: rgba(127, 209, 70, 0.25);
+      box-shadow: 0 0 4px rgba(7, 21, 3, 0.4);
+    }
+
+    .micro-face.front  { transform: translateZ(9px); }
+    .micro-face.back   { transform: rotateY(180deg) translateZ(9px); }
+    .micro-face.right  { transform: rotateY(90deg) translateZ(9px); }
+    .micro-face.left   { transform: rotateY(-90deg) translateZ(9px); }
+    .micro-face.top    { transform: rotateX(90deg) translateZ(9px); }
+    .micro-face.bottom { transform: rotateX(-90deg) translateZ(9px); }
+
+    .download-meta {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 1.4rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.88rem;
+      color: var(--text-muted);
+    }
+
+    .download-meta-item strong {
+      color: var(--text-main);
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 600;
+    }
+
+    .direct-link-container {
+      margin-top: 1.5rem;
+      text-align: left;
+    }
+
+    .direct-link-label {
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      margin-bottom: 0.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .btn-copy {
+      background: rgba(127, 209, 70, 0.1);
+      border: 1px solid var(--border-accent);
+      color: var(--accent-lime);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 0.3rem 0.7rem;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: all 0.25s ease;
+    }
+
+    .btn-copy:hover {
+      background: rgba(127, 209, 70, 0.22);
+      border-color: var(--accent-lime);
+      box-shadow: 0 0 14px var(--accent-lime-glow);
+      transform: translateY(-1px);
+    }
+
+    .btn-copy:active {
+      transform: translateY(1px);
+    }
+
+    .direct-link-code {
+      background: rgba(9, 12, 19, 0.95);
+      border: 1px solid var(--border);
+      padding: 0.85rem 1rem;
+      border-radius: var(--radius-sm);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.76rem;
+      color: var(--accent-lime);
+      word-break: break-all;
+      user-select: all;
+      border-left: 3px solid var(--accent-lime);
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.6);
+    }
+
+    .section-title {
+      font-family: 'Space Grotesk', sans-serif;
+      text-align: center;
+      font-size: 2.1rem;
+      font-weight: 700;
+      margin-bottom: 2.75rem;
+      letter-spacing: -0.025em;
+      position: relative;
+    }
+
+    .section-title::after {
+      content: '';
+      position: absolute;
+      bottom: -10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 44px;
+      height: 3px;
+      background: var(--accent-lime);
+      box-shadow: 0 0 10px var(--accent-lime);
+      border-radius: 2px;
+    }
+
+    #features {
+      margin-top: 5rem;
+    }
+
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1.5rem;
+    }
+
+    .feature-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 1.75rem 1.5rem;
+      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      position: relative;
+      overflow: hidden;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .feature-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--accent-lime), var(--holo-cyan), transparent);
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+
+    .feature-card:hover {
+      border-color: var(--border-accent);
+      transform: translateY(-5px);
+      box-shadow: 0 15px 35px -10px rgba(0, 0, 0, 0.7), 0 0 20px rgba(127, 209, 70, 0.12);
+      background: var(--bg-card-hover);
+    }
+
+    .feature-card:hover::before {
+      opacity: 1;
+    }
+
+    .feature-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      background: rgba(127, 209, 70, 0.1);
+      border: 1px solid var(--border-accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.35rem;
+      margin-bottom: 1.25rem;
+      color: var(--accent-lime);
+      box-shadow: 0 0 12px rgba(127, 209, 70, 0.15);
+      transition: transform 0.3s;
+    }
+
+    .feature-card:hover .feature-icon {
+      transform: scale(1.1) rotate(4deg);
+      box-shadow: 0 0 20px var(--accent-lime-glow);
+    }
+
+    .feature-title {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin-bottom: 0.6rem;
+      letter-spacing: -0.01em;
+    }
+
+    .feature-desc {
+      color: var(--text-muted);
+      font-size: 0.92rem;
+      line-height: 1.55;
+    }
+
+    footer {
+      border-top: 1px solid var(--border);
+      text-align: center;
+      padding: 3.5rem 1.5rem;
+      color: var(--text-dim);
+      font-size: 0.9rem;
+      position: relative;
+      z-index: 10;
+      background: rgba(9, 12, 19, 0.92);
+      margin-top: 5rem;
+    }
+
+    @media (max-width: 640px) {
+      .nav-links {
+        display: none;
+      }
+      .hero {
+        padding: 1.5rem 0.5rem 3rem;
+      }
+      .download-box {
+        padding: 1.75rem 1.25rem;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Stable High-Performance Holographic Background Canvas -->
+  <canvas id="holoCanvas"></canvas>
+  <div class="glow-sphere"></div>
+  <div class="scanline-overlay"></div>
+
+  <header>
+    <div class="nav-container">
+      <a href="#download" class="brand">
+        <div class="brand-icon">K</div>
+        <div class="brand-name">
+          Kinju
+          <span class="brand-tag">v1.2.1</span>
+        </div>
+      </a>
+      <div class="nav-links">
+        <a href="#download">Download</a>
+        <a href="#features">Features</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" id="download">
+      <div class="badge">
+        <span class="badge-dot"></span>
+        <span>Version 1.2.1 Available</span>
+      </div>
+
+      <h1 class="hero-title">Create 3D Animation & Poses <span>Right on Mobile</span></h1>
+      <p class="hero-subtitle">
+        Built from scratch with WebGL. Full skeletal rigging, custom skin painting, frame-by-frame video export, and advanced materials.
+      </p>
+
+      <div class="download-box">
+        <a href="https://github.com/katok1653-design/Kinju-updates/releases/download/v1.2.1-idle/Kinju.apk" download="Kinju.apk" id="apkDownloadBtn" class="btn-download">
+          <span class="laser-beam"></span>
+          <span class="corner-tick tl"></span>
+          <span class="corner-tick br"></span>
+          
+          <div class="holo-micro-cube">
+            <div class="holo-micro-cube-inner">
+              <div class="micro-face front"></div>
+              <div class="micro-face back"></div>
+              <div class="micro-face right"></div>
+              <div class="micro-face left"></div>
+              <div class="micro-face top"></div>
+              <div class="micro-face bottom"></div>
+            </div>
+          </div>
+
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          Download Kinju APK
+        </a>
+
+        <div class="download-meta">
+          <div class="download-meta-item">Size: <strong>37 MB</strong></div>
+          <div class="download-meta-item">Android: <strong>8.0+</strong></div>
+          <div class="download-meta-item">Updated: <strong>Nov 2026</strong></div>
+        </div>
+
+        <div class="direct-link-container">
+          <div class="direct-link-label">
+            <span>Direct APK / Update URL</span>
+            <button class="btn-copy" onclick="copyUpdateUrl()">Copy URL</button>
+          </div>
+          <div class="direct-link-code" id="updateUrlDisplay">
+            https://github.com/katok1653-design/Kinju-updates/releases/download/v1.2.1-idle/Kinju.apk
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <h2 class="section-title">Studio Features</h2>
+      <div class="features-grid">
+        <div class="feature-card">
+          <div class="feature-icon">🎬</div>
+          <h3 class="feature-title">Animation & Keyframing</h3>
+          <p class="feature-desc">Presets for Walk, Run, Jump, Punch, and Kick with looping previews and timeline baking.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">✨</div>
+          <h3 class="feature-title">Custom Shaders & Materials</h3>
+          <p class="feature-desc">Render styles including Glossy Buttery, Soft Wax, and Translucent Cream finishes.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">📹</div>
+          <h3 class="feature-title">High Quality Export</h3>
+          <p class="feature-desc">Export at 30 or 60 FPS with automatic frame-by-frame fallback for smooth mobile playback.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">⚡</div>
+          <h3 class="feature-title">Device Scalability</h3>
+          <p class="feature-desc">Optimized performance profiles supporting 2GB budget phones up to 8GB+ powerhouses.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>&copy; 2026 Kato. All rights reserved.</p>
+    <p style="margin-top: 0.6rem; font-size: 0.82rem;">
+      Kinju is an independent 3D creation studio. Sketchfab model credits are attributed inside the app.
+    </p>
+  </footer>
+
+  <!-- ===================================================
+       ROCK-SOLID HOLOGRAPHIC CUBE MATRIX ANIMATION ENGINE
+       =================================================== -->
+  <script>
+    (function () {
+      const canvas = document.getElementById('holoCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d', { alpha: true });
+
+      let width = 0;
+      let height = 0;
+      let dpr = 1;
+      let lastWidth = 0;
+
+      // Safe resize handler that avoids mobile scroll address-bar thrashing
+      function handleResize() {
+        const currentWidth = window.innerWidth;
+        const currentHeight = window.innerHeight;
+
+        // On mobile, vertical address bar collapse fires resize; only update if width changes or first run
+        if (width === 0 || Math.abs(currentWidth - lastWidth) > 5) {
+          lastWidth = currentWidth;
+          width = currentWidth;
+          height = currentHeight;
+          dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+          canvas.width = Math.floor(width * dpr);
+          canvas.height = Math.floor(height * dpr);
+        }
+      }
+
+      window.addEventListener('resize', handleResize, { passive: true });
+      window.addEventListener('orientationchange', () => {
+        setTimeout(handleResize, 150);
+      });
+      handleResize();
+
+      // Camera orientation with gentle damping (no jitter)
+      let curTiltX = 0;
+      let curTiltY = 0;
+      let targetTiltX = 0;
+      let targetTiltY = 0;
+
+      window.addEventListener('mousemove', (e) => {
+        if (width > 0 && height > 0) {
+          targetTiltY = ((e.clientX / width) - 0.5) * 0.35;
+          targetTiltX = ((e.clientY / height) - 0.5) * 0.25;
+        }
+      }, { passive: true });
+
+      // Clean Perspective Projection
+      const FOV = 480;
+      const CAM_Z = 680;
+
+      function project(x, y, z) {
+        // Safe bounded rotation
+        const cosY = Math.cos(curTiltY);
+        const sinY = Math.sin(curTiltY);
+        const cosX = Math.cos(curTiltX);
+        const sinX = Math.sin(curTiltX);
+
+        // Yaw
+        const x1 = x * cosY - z * sinY;
+        const z1 = z * cosY + x * sinY;
+
+        // Pitch
+        const y2 = y * cosX - z1 * sinX;
+        const z2 = z1 * cosX + y * sinX + CAM_Z;
+
+        if (z2 <= 50) return null; // Safe near plane clipping
+        const scale = FOV / z2;
+
+        return {
+          px: (width / 2 + x1 * scale) * dpr,
+          py: (height / 2 + y2 * scale) * dpr,
+          scale: scale,
+          z: z2
+        };
+      }
+
+      // Stable 3D Wireframe Cubes
+      const CUBE_COUNT = 14;
+      const cubes = [];
+      const seeds = [
+        { x: -220, y: -120, z: -80, size: 28, isLime: true },
+        { x: 230,  y: -140, z: 60,  size: 34, isLime: false },
+        { x: -160, y: 70,   z: 140, size: 24, isLime: false },
+        { x: 190,  y: 90,   z: -120,size: 30, isLime: true },
+        { x: -310, y: -40,  z: 180, size: 38, isLime: true },
+        { x: 300,  y: -10,  z: 220, size: 32, isLime: false },
+        { x: -90,  y: -190, z: -150,size: 22, isLime: false },
+        { x: 120,  y: -170, z: -40, size: 26, isLime: true },
+        { x: 0,    y: 130,  z: 100, size: 36, isLime: true },
+        { x: -250, y: 160,  z: -60, size: 26, isLime: false },
+        { x: 260,  y: 170,  z: -30, size: 28, isLime: true },
+        { x: -40,  y: -80,  z: 260, size: 20, isLime: false },
+        { x: 60,   y: 40,   z: -200,size: 32, isLime: false },
+        { x: -180, y: -230, z: 120, size: 24, isLime: true }
+      ];
+
+      for (let i = 0; i < CUBE_COUNT; i++) {
+        const s = seeds[i % seeds.length];
+        cubes.push({
+          x: s.x,
+          baseY: s.y,
+          y: s.y,
+          z: s.z,
+          size: s.size,
+          rx: (i * 0.7),
+          ry: (i * 0.9),
+          rz: (i * 0.5),
+          speedRx: 0.005 + (i % 3) * 0.003,
+          speedRy: 0.007 + (i % 4) * 0.003,
+          speedRz: 0.004 + (i % 2) * 0.002,
+          floatPhase: i * 0.9,
+          isLime: s.isLime
+        });
+      }
+
+      // Unit Cube 8 Vertices
+      const unitVerts = [
+        [-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
+        [-1, -1,  1], [1, -1,  1], [1, 1,  1], [-1, 1,  1]
+      ];
+
+      // 12 Edges
+      const edges = [
+        [0, 1], [1, 2], [2, 3], [3, 0],
+        [4, 5], [5, 6], [6, 7], [7, 4],
+        [0, 4], [1, 5], [2, 6], [3, 7]
+      ];
+
+      function rotatePoint(pt, rx, ry, rz) {
+        let x = pt[0], y = pt[1], z = pt[2];
+
+        // X rot
+        let cy = Math.cos(rx) * y - Math.sin(rx) * z;
+        let cz = Math.sin(rx) * y + Math.cos(rx) * z;
+        y = cy; z = cz;
+
+        // Y rot
+        let cx = Math.cos(ry) * x + Math.sin(ry) * z;
+        cz = -Math.sin(ry) * x + Math.cos(ry) * z;
+        x = cx; z = cz;
+
+        // Z rot
+        cx = Math.cos(rz) * x - Math.sin(rz) * y;
+        cy = Math.sin(rz) * x + Math.cos(rz) * y;
+        return [cx, cy, cz];
+      }
+
+      let animRunning = true;
+      document.addEventListener('visibilitychange', () => {
+        animRunning = !document.hidden;
+        if (animRunning) requestAnimationFrame(loop);
+      });
+
+      let lastTime = performance.now();
+      let scanY = 0;
+
+      function loop(now) {
+        if (!animRunning) return;
+
+        const dt = Math.min((now - lastTime) / 1000, 0.1);
+        lastTime = now;
+
+        // Smooth camera tilt damping
+        curTiltX += (targetTiltX - curTiltX) * 0.05;
+        curTiltY += (targetTiltY - curTiltY) * 0.05;
+
+        // Reset transform to identity and clear
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // 1. Draw 3D Perspective Holographic Floor Grid (Rock solid, no jitter)
+        const gridLevel = 260;
+        const gridSpan = 420;
+        const step = 60;
+
+        ctx.lineWidth = Math.max(1, 1 * dpr);
+
+        // Grid lines along X
+        for (let x = -gridSpan; x <= gridSpan; x += step) {
+          const p1 = project(x, gridLevel, -gridSpan);
+          const p2 = project(x, gridLevel, gridSpan);
+          if (p1 && p2) {
+            const isCenter = Math.abs(x) < 2;
+            ctx.strokeStyle = isCenter ? 'rgba(127, 209, 70, 0.45)' : 'rgba(56, 216, 216, 0.16)';
+            ctx.beginPath();
+            ctx.moveTo(p1.px, p1.py);
+            ctx.lineTo(p2.px, p2.py);
+            ctx.stroke();
+          }
+        }
+
+        // Grid lines along Z
+        for (let z = -gridSpan; z <= gridSpan; z += step) {
+          const p1 = project(-gridSpan, gridLevel, z);
+          const p2 = project(gridSpan, gridLevel, z);
+          if (p1 && p2) {
+            const isCenter = Math.abs(z) < 2;
+            ctx.strokeStyle = isCenter ? 'rgba(127, 209, 70, 0.45)' : 'rgba(56, 216, 216, 0.16)';
+            ctx.beginPath();
+            ctx.moveTo(p1.px, p1.py);
+            ctx.lineTo(p2.px, p2.py);
+            ctx.stroke();
+          }
+        }
+
+        // Floor Intersection Nodes (glowing neon dots)
+        for (let x = -gridSpan; x <= gridSpan; x += step * 2) {
+          for (let z = -gridSpan; z <= gridSpan; z += step * 2) {
+            const pt = project(x, gridLevel, z);
+            if (pt) {
+              const alpha = Math.max(0.12, 0.7 - (pt.z / 1200));
+              ctx.fillStyle = `rgba(127, 209, 70, ${alpha * 0.7})`;
+              ctx.beginPath();
+              ctx.arc(pt.px, pt.py, 2.2 * dpr, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+
+        // 2. Animate and Draw 3D Holographic Wireframe Cubes
+        for (let i = 0; i < cubes.length; i++) {
+          const c = cubes[i];
+
+          // Gentle rotation update
+          c.rx += c.speedRx;
+          c.ry += c.speedRy;
+          c.rz += c.speedRz;
+
+          // Stable sinusoidal float
+          c.y = c.baseY + Math.sin(now * 0.0015 + c.floatPhase) * 16;
+
+          const s = c.size * 0.5;
+          const projVerts = [];
+
+          for (let v = 0; v < unitVerts.length; v++) {
+            const rot = rotatePoint(unitVerts[v], c.rx, c.ry, c.rz);
+            const wx = c.x + rot[0] * s;
+            const wy = c.y + rot[1] * s;
+            const wz = c.z + rot[2] * s;
+            projVerts.push(project(wx, wy, wz));
+          }
+
+          // Draw Edges with sharp, double-pass glow (zero shadowBlur lag)
+          const baseColor = c.isLime ? '127, 209, 70' : '56, 216, 216';
+
+          // First pass: wide soft stroke
+          ctx.lineWidth = 2.5 * dpr;
+          for (let e = 0; e < edges.length; e++) {
+            const p1 = projVerts[edges[e][0]];
+            const p2 = projVerts[edges[e][1]];
+            if (p1 && p2) {
+              const alpha = Math.max(0.08, 0.3 - (p1.z / 1500));
+              ctx.strokeStyle = `rgba(${baseColor}, ${alpha})`;
+              ctx.beginPath();
+              ctx.moveTo(p1.px, p1.py);
+              ctx.lineTo(p2.px, p2.py);
+              ctx.stroke();
+            }
+          }
+
+          // Second pass: sharp bright core line
+          ctx.lineWidth = 1.1 * dpr;
+          for (let e = 0; e < edges.length; e++) {
+            const p1 = projVerts[edges[e][0]];
+            const p2 = projVerts[edges[e][1]];
+            if (p1 && p2) {
+              const alpha = Math.max(0.25, 0.85 - (p1.z / 1400));
+              ctx.strokeStyle = `rgba(${baseColor}, ${alpha})`;
+              ctx.beginPath();
+              ctx.moveTo(p1.px, p1.py);
+              ctx.lineTo(p2.px, p2.py);
+              ctx.stroke();
+            }
+          }
+
+          // Corner vertices
+          for (let v = 0; v < projVerts.length; v++) {
+            const pt = projVerts[v];
+            if (pt) {
+              const alpha = Math.max(0.35, 0.95 - (pt.z / 1300));
+              ctx.fillStyle = c.isLime ? `rgba(215, 255, 170, ${alpha})` : `rgba(200, 250, 255, ${alpha})`;
+              ctx.beginPath();
+              ctx.arc(pt.px, pt.py, 1.8 * dpr, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+
+        // 3. Sweeping Subtle Holographic Laser Plane
+        scanY = (scanY + 1.2) % (height + 120);
+        const curScanPx = (scanY - 60) * dpr;
+
+        const scanGrad = ctx.createLinearGradient(0, curScanPx - 30 * dpr, 0, curScanPx + 30 * dpr);
+        scanGrad.addColorStop(0, 'rgba(127, 209, 70, 0)');
+        scanGrad.addColorStop(0.5, 'rgba(127, 209, 70, 0.06)');
+        scanGrad.addColorStop(1, 'rgba(56, 216, 216, 0)');
+
+        ctx.fillStyle = scanGrad;
+        ctx.fillRect(0, curScanPx - 30 * dpr, canvas.width, 60 * dpr);
+
+        requestAnimationFrame(loop);
+      }
+
+      requestAnimationFrame(loop);
+    })();
+
+    // URL Copy Handler
+    function copyUpdateUrl() {
+      const displayElem = document.getElementById('updateUrlDisplay');
+      const text = displayElem ? displayElem.innerText.trim() : '';
+      if (!text) return;
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showCopyFeedback();
+        }).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showCopyFeedback();
+      } catch (err) {
+        alert('URL to copy: ' + text);
+      }
+      document.body.removeChild(ta);
+    }
+
+    function showCopyFeedback() {
+      const btn = document.querySelector('.btn-copy');
+      if (btn) {
+        const orig = btn.innerText;
+        btn.innerText = 'Copied!';
+        btn.style.borderColor = 'var(--accent-lime)';
+        btn.style.color = '#fff';
+        btn.style.background = 'rgba(127, 209, 70, 0.4)';
+        setTimeout(() => {
+          btn.innerText = orig;
+          btn.style.borderColor = '';
+          btn.style.color = '';
+          btn.style.background = '';
+        }, 2200);
+      }
+    }
+  </script>
+</body>
+  </html>
