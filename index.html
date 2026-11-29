@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kinju - 3D Animation & Modeling Studio | Download APK</title>
+  <meta name="description" content="Download Kinju - The WebGL 3D animation, posing, and skin modeling studio for Android.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #0a0d14;
+      --bg-card: #121824;
+      --bg-card-hover: #172030;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-accent: rgba(56, 189, 248, 0.3);
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.25);
+      --accent-emerald: #10b981;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+      line-height: 1.6;
+    }
+
+    .glow-sphere {
+      position: fixed;
+      top: -150px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 700px;
+      height: 450px;
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.15) 0%, rgba(16, 185, 129, 0.05) 50%, transparent 80%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      background: rgba(10, 13, 20, 0.85);
+      border-bottom: 1px solid var(--border);
+      z-index: 50;
+      padding: 1rem 1.5rem;
+    }
+
+    .nav-container {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      text-decoration: none;
+      color: inherit;
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #38bdf8, #2563eb);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 1.1rem;
+      color: #fff;
+      box-shadow: 0 4px 12px rgba(56, 189, 248, 0.35);
+    }
+
+    .brand-name {
+      font-weight: 700;
+      font-size: 1.2rem;
+      letter-spacing: -0.02em;
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 1.25rem;
+      align-items: center;
+    }
+
+    .nav-link {
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 0.95rem;
+      font-weight: 500;
+      transition: color 0.2s;
+    }
+
+    .nav-link:hover {
+      color: var(--text-main);
+    }
+
+    main {
+      position: relative;
+      z-index: 1;
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 3rem 1.5rem 5rem;
+    }
+
+    .hero {
+      text-align: center;
+      padding: 2.5rem 1rem 4rem;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.35rem 0.9rem;
+      border-radius: 9999px;
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid var(--border-accent);
+      color: var(--accent);
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 1.5rem;
+    }
+
+    .badge-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-emerald);
+      box-shadow: 0 0 8px var(--accent-emerald);
+    }
+
+    .hero-title {
+      font-size: clamp(2.4rem, 5vw, 3.8rem);
+      font-weight: 800;
+      line-height: 1.15;
+      letter-spacing: -0.03em;
+      margin-bottom: 1.25rem;
+    }
+
+    .hero-title span {
+      background: linear-gradient(135deg, #38bdf8 20%, #818cf8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .hero-subtitle {
+      max-width: 640px;
+      margin: 0 auto 2.5rem;
+      color: var(--text-muted);
+      font-size: 1.1rem;
+    }
+
+    .download-box {
+      max-width: 540px;
+      margin: 0 auto;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 2rem;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .download-box::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    }
+
+    .btn-download {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.85rem;
+      width: 100%;
+      padding: 1.1rem 1.5rem;
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      color: #ffffff;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 1.1rem;
+      border-radius: 12px;
+      transition: all 0.25s ease;
+      box-shadow: 0 8px 24px var(--accent-glow);
+      border: none;
+      cursor: pointer;
+    }
+
+    .btn-download:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 28px rgba(56, 189, 248, 0.4);
+      background: linear-gradient(135deg, #38bdf8, #2563eb);
+    }
+
+    .download-meta {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 1.25rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.88rem;
+      color: var(--text-muted);
+    }
+
+    .download-meta-item strong {
+      color: var(--text-main);
+    }
+
+    .direct-link-container {
+      margin-top: 1.5rem;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      padding: 0.85rem 1rem;
+      text-align: left;
+    }
+
+    .direct-link-label {
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.4rem;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .direct-link-code {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: rgba(255, 255, 255, 0.04);
+      padding: 0.4rem 0.6rem;
+      border-radius: 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      color: #38bdf8;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+
+    .btn-copy {
+      background: rgba(255, 255, 255, 0.08);
+      border: none;
+      color: var(--text-main);
+      padding: 0.25rem 0.6rem;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .btn-copy:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .section-title {
+      font-size: 1.8rem;
+      font-weight: 700;
+      margin: 4.5rem 0 1.75rem;
+      text-align: center;
+      letter-spacing: -0.02em;
+    }
+
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.5rem;
+    }
+
+    .feature-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.5rem;
+      transition: border-color 0.2s, transform 0.2s;
+    }
+
+    .feature-card:hover {
+      border-color: var(--border-accent);
+      transform: translateY(-3px);
+    }
+
+    .feature-icon {
+      font-size: 1.75rem;
+      margin-bottom: 0.9rem;
+    }
+
+    .feature-title {
+      font-size: 1.15rem;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+    }
+
+    .feature-desc {
+      color: var(--text-muted);
+      font-size: 0.92rem;
+      line-height: 1.5;
+    }
+
+    .apps-catalog {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1.5rem;
+      margin-top: 1.5rem;
+    }
+
+    .app-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+    }
+
+    .app-card.active {
+      border-color: rgba(56, 189, 248, 0.4);
+    }
+
+    .app-card-header {
+      display: flex;
+      gap: 1rem;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+
+    .app-card-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: #1e293b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.5rem;
+    }
+
+    .app-card-badge {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 0.2rem 0.5rem;
+      border-radius: 6px;
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--accent-emerald);
+      align-self: flex-start;
+    }
+
+    .app-card-badge.coming-soon {
+      background: rgba(148, 163, 184, 0.15);
+      color: var(--text-muted);
+    }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 3rem 1.5rem;
+      text-align: center;
+      color: var(--text-dim);
+      font-size: 0.88rem;
+    }
+
+    footer a {
+      color: var(--text-muted);
+      text-decoration: none;
+    }
+
+    footer a:hover {
+      color: var(--accent);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="glow-sphere"></div>
+
+  <header>
+    <div class="nav-container">
+      <a href="#" class="brand">
+        <div class="brand-icon">K</div>
+        <span class="brand-name">Kinju</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#download" class="nav-link">Download</a>
+        <a href="#features" class="nav-link">Features</a>
+        <a href="#more-apps" class="nav-link">All Apps</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero" id="download">
+      <div class="badge">
+        <span class="badge-dot"></span>
+        <span>Version 1.1.8canon Available</span>
+      </div>
+      <h1 class="hero-title">Create 3D Animation & Poses <span>Right on Mobile</span></h1>
+      <p class="hero-subtitle">
+        Built from scratch with WebGL. Full skeletal rigging, custom skin painting, frame-by-frame video export, and advanced materials.
+      </p>
+
+      <div class="download-box">
+        <a href="kinju.apk" download="kinju.apk" id="apkDownloadBtn" class="btn-download">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          Download Kinju APK
+        </a>
+
+        <div class="download-meta">
+          <div class="download-meta-item">Size: <strong>37 MB</strong></div>
+          <div class="download-meta-item">Android: <strong>8.0+</strong></div>
+          <div class="download-meta-item">Updated: <strong>Nov 2026</strong></div>
+        </div>
+
+        <div class="direct-link-container">
+          <div class="direct-link-label">
+            <span>Direct APK / Update URL</span>
+            <button class="btn-copy" onclick="copyUpdateUrl()">Copy URL</button>
+          </div>
+          <div class="direct-link-code" id="updateUrlDisplay">
+            https://your-firebase-domain.web.app/kinju.apk
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <h2 class="section-title">Studio Features</h2>
+      <div class="features-grid">
+        <div class="feature-card">
+          <div class="feature-icon">🎬</div>
+          <h3 class="feature-title">Animation & Keyframing</h3>
+          <p class="feature-desc">Presets for Walk, Run, Jump, Punch, and Kick with looping previews and timeline baking.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">✨</div>
+          <h3 class="feature-title">Custom Shaders & Materials</h3>
+          <p class="feature-desc">Render styles including Glossy Buttery, Soft Wax, and Translucent Cream finishes.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">📹</div>
+          <h3 class="feature-title">High Quality Export</h3>
+          <p class="feature-desc">Export at 30 or 60 FPS with automatic frame-by-frame fallback for smooth mobile playback.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">⚡</div>
+          <h3 class="feature-title">Device Scalability</h3>
+          <p class="feature-desc">Optimized performance profiles supporting 2GB budget phones up to 8GB+ powerhouses.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="more-apps">
+      <h2 class="section-title">Apps & Tools by Kato</h2>
+      <div class="apps-catalog">
+        <div class="app-card active">
+          <div>
+            <div class="app-card-header">
+              <div class="app-card-icon">⚡</div>
+              <div>
+                <h4 style="font-size: 1.15rem; font-weight: 700;">Kinju Studio</h4>
+                <span style="font-size: 0.85rem; color: var(--text-muted);">v1.1.8canon • 37 MB</span>
+              </div>
+            </div>
+            <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 1.25rem;">
+              Mobile 3D animation, rigging, and pixel skin studio built on WebGL.
+            </p>
+          </div>
+          <a href="#download" style="color: var(--accent); text-decoration: none; font-weight: 600; font-size: 0.9rem;">
+            Download Latest APK &rarr;
+          </a>
+        </div>
+
+        <div class="app-card">
+          <div>
+            <div class="app-card-header">
+              <div class="app-card-icon">📦</div>
+              <div>
+                <h4 style="font-size: 1.15rem; font-weight: 700;">HYDX Manager</h4>
+                <span class="app-card-badge coming-soon">Admin Tool</span>
+              </div>
+            </div>
+            <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 1.25rem;">
+              Moderation, notifications broadcast, and device fleet administration for Kinju users.
+            </p>
+          </div>
+          <span style="color: var(--text-dim); font-size: 0.88rem; font-weight: 500;">Private / In development</span>
+        </div>
+
+        <div class="app-card" style="border-style: dashed; justify-content: center; align-items: center; min-height: 180px; text-align: center;">
+          <div style="font-size: 2rem; margin-bottom: 0.5rem; opacity: 0.5;">➕</div>
+          <div style="font-weight: 600; color: var(--text-muted);">Add Your Next App</div>
+          <div style="font-size: 0.8rem; color: var(--text-dim); margin-top: 0.25rem;">Simply copy an app-card in HTML</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>&copy; 2026 Kato. All rights reserved.</p>
+    <p style="margin-top: 0.5rem; font-size: 0.8rem;">
+      Kinju is an independent 3D creation studio. Sketchfab model credits are attributed inside the app.
+    </p>
+  </footer>
+
+  <script>
+    (function initUpdateUrl() {
+      const base = window.location.origin;
+      const fullApkUrl = (base && base.startsWith('http')) ? (base + '/kinju.apk') : 'https://your-firebase-domain.web.app/kinju.apk';
+      const displayElem = document.getElementById('updateUrlDisplay');
+      if (displayElem) {
+        displayElem.innerText = fullApkUrl;
+      }
+    })();
+
+    function copyUpdateUrl() {
+      const displayElem = document.getElementById('updateUrlDisplay');
+      const text = displayElem ? displayElem.innerText.trim() : '';
+      if (!text) return;
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showCopyFeedback();
+        }).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showCopyFeedback();
+      } catch (err) {
+        alert('URL to copy: ' + text);
+      }
+      document.body.removeChild(ta);
+    }
+
+    function showCopyFeedback() {
+      const btn = document.querySelector('.btn-copy');
+      if (btn) {
+        const orig = btn.innerText;
+        btn.innerText = 'Copied!';
+        btn.style.color = '#38bdf8';
+        setTimeout(() => {
+          btn.innerText = orig;
+          btn.style.color = '';
+        }, 2000);
+      }
+    }
+  </script>
+</body>
+</html>
